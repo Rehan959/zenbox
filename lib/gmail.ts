@@ -56,7 +56,16 @@ function decodeMessageData(data: string | null | undefined): string {
 
   try {
     const decoded = atob(base64String);
-    return decodeURIComponent(escape(decoded));
+    // Handle URL decoding and convert HTML entities properly
+    const result = decodeURIComponent(escape(decoded));
+
+    // If the content looks like it contains encoded HTML entities (like &lt;, &gt;, &amp;), decode them
+    return result
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
   } catch (e) {
     // If decoding fails, return the original string
     return data;
@@ -107,56 +116,169 @@ function extractEmailParts(message: any): Partial<EmailData> {
     }
   }
 
-  // Extract message body
-  let bodyData = '';
-  let bodyMimeType = '';
+  // Recursively search for text/html and text/plain content in nested parts
+  let plainTextBody = '';
+  let htmlBody = '';
 
-  // Look for the body in the parts
-  for (const part of fullParts) {
-    if (part.mimeType === 'text/plain' || part.mimeType === 'text/html') {
-      bodyData = part.body?.data || '';
-      bodyMimeType = part.mimeType;
-      break;
+  // Search in the root body first
+  if (message.payload?.body?.data && !htmlBody && !plainTextBody) {
+    if (message.payload.mimeType === 'text/html') {
+      htmlBody = message.payload.body.data;
+    } else if (message.payload.mimeType === 'text/plain') {
+      plainTextBody = message.payload.body.data;
     }
   }
 
-  // If no body found, look for body in multipart
-  if (!bodyData && parts && parts.length > 0) {
+  // Then search in the parts
+  const searchParts = (partList: any[]) => {
+    for (const part of partList) {
+      if (part.mimeType === 'text/html' && !htmlBody) {
+        htmlBody = part.body?.data || '';
+      } else if (part.mimeType === 'text/plain' && !plainTextBody) {
+        plainTextBody = part.body?.data || '';
+      } else if (part.parts && Array.isArray(part.parts) && (part.mimeType.startsWith('multipart/') || !part.mimeType.includes('alternative'))) {
+        // Recursively search multipart parts (but not alternative parts which we want to handle differently)
+        searchParts(part.parts);
+      }
+    }
+  };
+
+  searchParts(parts);
+
+  // Also handle alternative parts where text/html and text/plain might be siblings
+  if (!htmlBody || !plainTextBody) {
     for (const part of parts) {
-      if (part.mimeType === 'text/plain' || part.mimeType === 'text/html') {
-        bodyData = part.body?.data || '';
-        bodyMimeType = part.mimeType;
-        break;
+      if (part.mimeType === 'multipart/alternative') {
+        // Look for both text/plain and text/html inside alternative parts
+        const alternativeParts = part.parts || [];
+        for (const altPart of alternativeParts) {
+          if (altPart.mimeType === 'text/html' && !htmlBody) {
+            htmlBody = altPart.body?.data || '';
+          } else if (altPart.mimeType === 'text/plain' && !plainTextBody) {
+            plainTextBody = altPart.body?.data || '';
+          }
+        }
       }
     }
   }
 
-  if (bodyData) {
-    let decodedBody = decodeMessageData(bodyData);
+  // Prefer HTML content if available, otherwise use plain text
+  if (htmlBody) {
+    let decodedBody = decodeMessageData(htmlBody);
+    // Clean HTML content for security
+    decodedBody = decodedBody.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+    decodedBody = decodedBody.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '');
 
-    if (bodyMimeType === 'text/plain') {
-      // Convert plain text to HTML, being careful about existing HTML-like text
-      // First, escape any HTML special characters to prevent XSS
-      decodedBody = decodedBody
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+    // Apply additional processing to improve HTML content structure
+    // This could include cleaning up common email formatting issues
+    result.content = decodedBody;
+    // Extract teaser from HTML (strip HTML tags properly)
+    let stripped = decodedBody.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    result.teaser = stripped.substring(0, 100) + (stripped.length > 100 ? '...' : '');
+  } else if (plainTextBody) {
+    let decodedBody = decodeMessageData(plainTextBody);
 
-      // Convert plain text to HTML
-      result.content = decodedBody.replace(/\n/g, '<br>');
-      // Extract teaser (first 100 characters)
-      result.teaser = decodedBody.replace(/<br>/g, ' ').substring(0, 100) + (decodedBody.length > 100 ? '...' : '');
-    } else {
-      // HTML content - clean and normalize
-      // Remove any script tags for security
-      decodedBody = decodedBody.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-      result.content = decodedBody;
-      // Extract teaser from HTML (strip HTML tags)
-      const stripped = decodedBody.replace(/<[^>]*>/g, '').substring(0, 100);
-      result.teaser = stripped + (decodedBody.length > 100 ? '...' : '');
-    }
+    // Convert plain text to HTML, being careful about existing HTML-like text
+    // First, escape any HTML special characters to prevent XSS
+    decodedBody = decodedBody
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    // Process special formatting markers to create visual elements
+    // Convert asterisk-based separators like "*************************" to horizontal rules
+    decodedBody = decodedBody.replace(/^\s*\*{3,}\s*$/gm, '<hr class="my-4 border-t border-border" />');
+    // Convert dash-based separators like "-------------------------" to horizontal rules
+    decodedBody = decodedBody.replace(/^\s*\-{3,}\s*$/gm, '<hr class="my-4 border-t border-border" />');
+    // Convert other types of separators
+    decodedBody = decodedBody.replace(/^\s*={3,}\s*$/gm, '<hr class="my-4 border-t border-border" />');
+
+    // Handle email pattern: "text (https://...)" -> "<a href='...'>text</a>"
+    // This handles patterns like "Jump in now (https://...)"
+    // More precise matching to avoid partial matches
+    decodedBody = decodedBody.replace(
+      /([^\r\n(]+?)\s*\(\s*(https?:\/\/[^\s)]+)\s*\)/gm,
+      (match, text, url) => {
+        // Clean up common cases where the text part has additional formatting
+        const cleanText = text.replace(/[\s\-_]+$/, '').trim();
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">${cleanText}</a>`;
+      }
+    );
+
+    // Convert remaining newlines to <br> tags and paragraphs
+    // Split by double newlines for paragraphs, but preserve some formatting
+    let htmlContent = decodedBody
+      .split(/\n\s*\n/)  // Split by double newlines (paragraphs)
+      .map(paragraph => {
+        // Remove extra whitespace and format each paragraph
+        const cleanParagraph = paragraph.trim();
+        if (!cleanParagraph) return '';
+
+        // Check if this is a special formatting element (like a header)
+        if (/^[A-Z\s]+$/.test(cleanParagraph.replace(/[^\w\s]/g, '')) && cleanParagraph.length < 50) {
+          // This looks like a header/caption
+          return `<h3 class="font-semibold my-2">${cleanParagraph}</h3>`;
+        }
+
+        // Regular paragraph with line breaks preserved
+        return `<p class="mb-3">${cleanParagraph.replace(/\n/g, '<br>')}</p>`;
+      })
+      .filter(p => p) // Remove empty paragraphs
+      .join('');
+
+    result.content = htmlContent;
+
+    // Extract teaser from the original plain text (first 100 chars)
+    let plainTextTeaser = decodedBody.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    result.teaser = plainTextTeaser.substring(0, 100) + (plainTextTeaser.length > 100 ? '...' : '');
   } else {
-    result.teaser = 'No content available';
+    // Try to find content even in other part types that might have text
+    // Sometimes content might be in unexpected mime types
+    for (const part of [...fullParts, ...parts]) {
+      if (part.mimeType?.startsWith('text/') && part.body?.data) {
+        if (!plainTextBody) {
+          plainTextBody = part.body.data;
+          let decodedBody = decodeMessageData(plainTextBody);
+
+          // Convert plain text to HTML, being careful about existing HTML-like text
+          // First, escape any HTML special characters to prevent XSS
+          decodedBody = decodedBody
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+
+          // Convert remaining newlines to <br> tags and paragraphs
+          let htmlContent = decodedBody
+            .split(/\n\s*\n/)  // Split by double newlines (paragraphs)
+            .map(paragraph => {
+              // Remove extra whitespace and format each paragraph
+              const cleanParagraph = paragraph.trim();
+              if (!cleanParagraph) return '';
+
+              // Check if this is a special formatting element (like a header)
+              if (/^[A-Z\s]+$/.test(cleanParagraph.replace(/[^\w\s]/g, '')) && cleanParagraph.length < 50) {
+                // This looks like a header/caption
+                return `<h3 class="font-semibold my-2">${cleanParagraph}</h3>`;
+              }
+
+              // Regular paragraph with line breaks preserved
+              return `<p class="mb-3">${cleanParagraph.replace(/\n/g, '<br>')}</p>`;
+            })
+            .filter(p => p) // Remove empty paragraphs
+            .join('');
+
+          result.content = htmlContent;
+          result.teaser = decodedBody.substring(0, 100) + (decodedBody.length > 100 ? '...' : '');
+          break;
+        }
+      }
+    }
+
+    // If still no content found, set default message
+    if (!result.content) {
+      result.content = 'No content available';
+      result.teaser = 'No content available';
+    }
   }
 
   // Determine if email is read based on labels

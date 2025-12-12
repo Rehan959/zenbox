@@ -228,7 +228,7 @@ export function EmailDashboardClient({ initialEmails, defaultEmail }: EmailDashb
                 </div>
               </div>
 
-              <div className="mb-6">
+              <div className="mb-6 py-2">
                 <EmailWithAttachments email={selectedEmail} />
               </div>
 
@@ -309,10 +309,10 @@ export function EmailDashboardClient({ initialEmails, defaultEmail }: EmailDashb
           ) : (
             // Show placeholder when no email is selected
             <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-              <div className="max-w-md space-y-4">
-                <div className="mx-auto h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center">
+              <div className="max-w-md space-y-6">
+                <div className="mx-auto h-24 w-24 rounded-full bg-primary/10 flex items-center justify-center">
                   <svg
-                    className="h-10 w-10 text-primary"
+                    className="h-12 w-12 text-primary"
                     fill="none"
                     height="24"
                     stroke="currentColor"
@@ -327,23 +327,25 @@ export function EmailDashboardClient({ initialEmails, defaultEmail }: EmailDashb
                     <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                   </svg>
                 </div>
-                <h3 className="text-xl font-semibold">Welcome to Zen Mail</h3>
-                <p className="text-sm text-muted-foreground">
-                  Select an email from the list to start reading your messages.
-                  Zen Mail provides a clean, distraction-free experience for managing your Gmail.
-                </p>
-                <div className="mt-6 grid grid-cols-3 gap-4">
-                  <div className="bg-muted/50 p-4 rounded-lg">
-                    <div className="text-primary font-semibold text-sm">Inbox</div>
-                    <div className="text-2xl font-bold mt-1">{emails.filter(e => !e.labels?.includes('DRAFT') && !e.labels?.includes('SPAM') && !e.labels?.includes('TRASH')).length}</div>
+                <div className="space-y-2">
+                  <h3 className="text-2xl font-bold">Welcome to Zen Mail</h3>
+                  <p className="text-base text-muted-foreground max-w-sm mx-auto">
+                    Select an email from the list to start reading your messages.
+                    Zen Mail provides a clean, distraction-free experience for managing your Gmail.
+                  </p>
+                </div>
+                <div className="mt-8 grid grid-cols-3 gap-4">
+                  <div className="bg-card border rounded-lg p-4">
+                    <div className="text-foreground font-medium text-sm">Inbox</div>
+                    <div className="text-3xl font-bold mt-2">{emails.filter(e => !e.labels?.includes('DRAFT') && !e.labels?.includes('SPAM') && !e.labels?.includes('TRASH')).length}</div>
                   </div>
-                  <div className="bg-muted/50 p-4 rounded-lg">
-                    <div className="text-primary font-semibold text-sm">Unread</div>
-                    <div className="text-2xl font-bold mt-1">{emails.filter(e => !e.isRead).length}</div>
+                  <div className="bg-card border rounded-lg p-4">
+                    <div className="text-foreground font-medium text-sm">Unread</div>
+                    <div className="text-3xl font-bold mt-2">{emails.filter(e => !e.isRead).length}</div>
                   </div>
-                  <div className="bg-muted/50 p-4 rounded-lg">
-                    <div className="text-primary font-semibold text-sm">Today</div>
-                    <div className="text-2xl font-bold mt-1">{emails.filter(e => e.date.includes('Today')).length}</div>
+                  <div className="bg-card border rounded-lg p-4">
+                    <div className="text-foreground font-medium text-sm">Today</div>
+                    <div className="text-3xl font-bold mt-2">{emails.filter(e => e.date.includes('Today')).length}</div>
                   </div>
                 </div>
               </div>

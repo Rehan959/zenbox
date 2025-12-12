@@ -36,16 +36,16 @@ export function AttachmentDownload({ attachment, emailId }: AttachmentDownloadPr
   };
 
   return (
-    <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+    <div className="flex items-center justify-between p-4 bg-card border rounded-lg hover:bg-accent transition-colors">
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-background rounded">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <div className="p-2 bg-primary/10 rounded-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary">
             <path d="M21.2 15.2A2.39 2.39 0 0 1 19 16a4 4 0 0 1-8 0 2.4 2.4 0 0 1-2.2-1.2l-2.1-4.2a2.4 2.4 0 0 1 0-2.2l4.2-8.4a2.39 2.39 0 0 1 2.2-1.2 4 4 0 0 1 8 0 2.4 2.4 0 0 1 2.2 1.2l2.1 4.2a2.4 2.4 0 0 1 0 2.2l-4.2 8.4Z" />
             <path d="M14 11.5a.5.5 0 0 0-.5.5v3a.5.5 0 0 0 .5.5.5.5 0 0 0 .5-.5v-3a.5.5 0 0 0-.5-.5Z" />
             <path d="M16 10.5a.5.5 0 0 0-.5.5v3a.5.5 0 0 0 .5.5.5.5 0 0 0 .5-.5v-3a.5.5 0 0 0-.5-.5Z" />
           </svg>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="font-medium truncate max-w-xs">{attachment.filename}</p>
           <p className="text-xs text-muted-foreground">{formatFileSize(attachment.size)}</p>
         </div>
@@ -53,7 +53,7 @@ export function AttachmentDownload({ attachment, emailId }: AttachmentDownloadPr
       <button
         onClick={handleDownload}
         disabled={isDownloading}
-        className="flex items-center gap-1 px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded-md hover:opacity-90 disabled:opacity-50"
+        className="flex items-center gap-1 px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded-md hover:opacity-90 disabled:opacity-50 transition-opacity"
       >
         {isDownloading ? (
           <>
@@ -64,7 +64,14 @@ export function AttachmentDownload({ attachment, emailId }: AttachmentDownloadPr
             Downloading...
           </>
         ) : (
-          'Download'
+          <>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" x2="12" y1="15" y2="3" />
+            </svg>
+            Download
+          </>
         )}
       </button>
     </div>
@@ -94,8 +101,7 @@ function processContent(content: string | undefined, teaser: string | undefined)
   // Remove duplicate style attributes to prevent issues
   processed = processed.replace(/style="([^"]*?)"\s*style="([^"]*?)"/g, 'style="$1 $2"');
 
-  // Ensure images in the content are properly styled
-  // If the content already has img tags, enhance them with proper styling but avoid duplicating attributes
+  // Ensure images in the content are properly styled if they have img tags
   processed = processed.replace(/<img\s+([^>]*)>/gi, (match) => {
     // Check if class attribute already exists
     if (match.includes('class="')) {
@@ -109,23 +115,16 @@ function processContent(content: string | undefined, teaser: string | undefined)
     }
   });
 
-  // Ensure URLs are clickable with proper styling, but only if not already in links or img src
-  // Replace URLs that are not already inside href or src attributes
+  // Handle plain image URLs if they're not already in <img> tags
   processed = processed.replace(
-    /(?<!href="|src="|">|class=|id=|alt=|title=|data-)(https?:\/\/[^\s<>"{}|\\^`\[\]]+\.(?!jpg|jpeg|png|gif|webp)[^\s<>"{}|\\^`\[\]]*)/g,
-    (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">${url}</a>`
+    /(?<!href="|src="|">|[()"])(https?:\/\/[^\s<>"{}|\\^`\[\]]+\.(jpg|jpeg|png|gif|webp)(\?[^\s<>"{}]*)?)/gi,
+    (url) => `<img src="${url}" alt="Embedded image" class="max-w-full h-auto my-2 rounded-md" />`
   );
 
   // Make email addresses clickable, avoiding ones already in mailto links
   processed = processed.replace(
     /(?<!mailto:|">|href=|src=)\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
     (emailAddr) => `<a href="mailto:${emailAddr}" class="text-blue-600 hover:underline">${emailAddr}</a>`
-  );
-
-  // Handle plain image URLs if they're not already in <img> tags
-  processed = processed.replace(
-    /(?<!href="|src="|">)(https?:\/\/[^\s<>"{}|\\^`\[\]]+\.(jpg|jpeg|png|gif|webp)(\?[^\s<>"{}]*)?)/gi,
-    (url) => `<img src="${url}" alt="Embedded image" class="max-w-full h-auto my-2 rounded-md" />`
   );
 
   return processed;
@@ -165,7 +164,7 @@ export function EmailWithAttachments({ email }: EmailWithAttachmentsProps) {
     <div className="space-y-4">
       {/* Render the email content with proper image handling */}
       <div
-        className="prose prose-sm max-w-none break-words"
+        className="prose prose-sm max-w-none break-words prose-headings:font-semibold prose-a:text-blue-600 prose-a:underline prose-blockquote:border-l-2 prose-blockquote:border-primary prose-pre:bg-muted prose-pre:rounded-md prose-hr:my-4 prose-hr:border-t prose-hr:border-border prose-p:mb-3"
         dangerouslySetInnerHTML={{
           __html: processedContent
         }}
@@ -185,7 +184,12 @@ export function EmailWithAttachments({ email }: EmailWithAttachmentsProps) {
       {/* Display attachments */}
       {email.attachments && email.attachments.length > 0 && (
         <div className="mt-6 space-y-3">
-          <h4 className="font-medium">Attachments ({email.attachments.length})</h4>
+          <h4 className="font-medium flex items-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.55 8.55" />
+            </svg>
+            Attachments ({email.attachments.length})
+          </h4>
           <div className="space-y-2">
             {email.attachments.map((attachment) => (
               <AttachmentDownload

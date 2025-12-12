@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArchiveX, Command, File, Inbox, Send, Trash2 } from "lucide-react"
+import { ArchiveX, File, Inbox, Send, Trash2, Mail } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
 import { Label } from "@/components/ui/label"
@@ -105,36 +105,34 @@ export function AppSidebar({
   return (
     <Sidebar
       collapsible="icon"
-      className="overflow-hidden *:data-[sidebar=sidebar]:flex-row"
+      className="overflow-hidden *:data-[sidebar=sidebar]:flex-row border-r border-border bg-sidebar"
       {...props}
     >
-      {/* This is the first sidebar */}
-      {/* We disable collapsible and adjust width to icon. */}
-      {/* This will make the sidebar appear as icons. */}
+      {/* Main navigation sidebar - icon only */}
       <Sidebar
         collapsible="none"
-        className="w-[calc(var(--sidebar-width-icon)+1px)]! border-r"
+        className="w-[var(--sidebar-width-icon)] border-r border-border bg-sidebar backdrop-blur-xl"
       >
-        <SidebarHeader>
+        <SidebarHeader className="border-b border-border p-4">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild className="md:h-8 md:p-0">
+              <SidebarMenuButton size="lg" asChild className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                 <a href="/dashboard">
                   <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                    <Command className="size-4" />
+                    <Mail className="size-4" />
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">Zen Mail</span>
-                    <span className="truncate text-xs">Gmail Client</span>
+                    <span className="truncate font-medium text-sidebar-foreground">ZenBox</span>
+                    <span className="truncate text-xs text-sidebar-accent-foreground">Email Client</span>
                   </div>
                 </a>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupContent className="px-1.5 md:px-0">
+        <SidebarContent className="p-2">
+          <SidebarGroup className="py-0">
+            <SidebarGroupContent>
               <SidebarMenu>
                 {defaultData.navMain.map((item) => (
                   <SidebarMenuItem key={item.title}>
@@ -192,7 +190,7 @@ export function AppSidebar({
                         setOpen(true)
                       }}
                       isActive={activeItem?.title === item.title}
-                      className="px-2.5 md:px-2"
+                      className="rounded-lg px-2.5 py-2 data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                     >
                       <item.icon />
                       <span>{item.title}</span>
@@ -203,70 +201,93 @@ export function AppSidebar({
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="border-t border-border p-2">
           <NavUser />
         </SidebarFooter>
       </Sidebar>
 
-      {/* This is the second sidebar - showing email list */}
-      <Sidebar collapsible="none" className="hidden flex-1 md:flex">
-        <SidebarHeader className="gap-3.5 border-b p-4">
+      {/* Email list sidebar - visible on medium screens and up */}
+      <Sidebar collapsible="none" className="hidden flex-1 md:flex bg-sidebar backdrop-blur-xl">
+        <SidebarHeader className="p-4 border-b border-border">
           <div className="flex w-full items-center justify-between">
-            <div className="text-foreground text-base font-medium">
+            <div className="text-lg font-semibold text-sidebar-foreground">
               {activeItem?.title}
             </div>
-            <Label className="flex items-center gap-2 text-sm">
+            <Label className="flex items-center gap-2 text-sm text-sidebar-foreground">
               <span>Unreads</span>
-              <Switch className="shadow-none" />
+              <Switch className="data-[state=checked]:bg-sidebar-primary data-[state=checked]:text-sidebar-primary-foreground" />
             </Label>
           </div>
-          <SidebarInput placeholder="Search emails..." />
+          <SidebarInput
+            placeholder="Search emails..."
+            className="bg-sidebar text-sidebar-foreground border border-border focus-visible:ring-1 focus-visible:ring-sidebar-ring"
+          />
         </SidebarHeader>
         <SidebarContent className="overflow-y-auto">
-          <SidebarGroup className="px-0">
+          <SidebarGroup className="px-2">
             <SidebarGroupContent>
               {mails.length > 0 ? (
                 mails.map((mail) => (
-                  <div
-                    key={mail.id}
-                    className={`hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex flex-col gap-2 p-4 text-sm leading-tight last:border-b-0 cursor-pointer border-b transition-colors ${
-                      selectedEmail?.id === mail.id ? 'bg-sidebar-accent' : ''
-                    }`}
-                    onClick={() => onEmailSelect?.(mail)}
-                  >
-                    <div className="flex w-full items-start gap-3 min-w-0">
-                      {/* Unread indicator - blue circle for unread emails */}
-                      {!mail.isRead && (
-                        <div className="h-2 w-2 rounded-full bg-primary flex-shrink-0 mt-2.5"></div>
-                      )}
-                      <div className={`flex h-8 w-8 items-center justify-center rounded-full text-primary-foreground text-xs flex-shrink-0 ${
-                        !mail.isRead ? 'bg-primary' : 'bg-muted text-muted-foreground'
-                      }`}>
-                        {mail.sender.charAt(0)}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline justify-between min-w-0">
-                          <span className={`truncate ${!mail.isRead ? 'font-semibold' : 'font-medium'}`}>
-                            {mail.sender}
-                          </span>
-                          <span className="text-xs text-muted-foreground whitespace-nowrap ml-2 flex-shrink-0">
-                            {mail.date}
-                          </span>
+                  <SidebarMenuItem key={mail.id} className="w-full">
+                    <SidebarMenuButton
+                      className={`w-full p-4 text-sm justify-start data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground ${
+                        selectedEmail?.id === mail.id
+                          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                          : 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                      }`}
+                      onClick={() => onEmailSelect?.(mail)}
+                    >
+                      <div className="flex w-full items-start gap-3 min-w-0">
+                        {/* Unread indicator */}
+                        {!mail.isRead && (
+                          <div className={`h-2 w-2 rounded-full flex-shrink-0 mt-3 ${
+                            selectedEmail?.id === mail.id ? 'bg-sidebar-primary-foreground' : 'bg-sidebar-primary'
+                          }`}></div>
+                        )}
+                        <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs flex-shrink-0 ${
+                          selectedEmail?.id === mail.id
+                            ? 'bg-sidebar-primary-foreground text-sidebar-primary'
+                            : !mail.isRead
+                              ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                              : 'bg-sidebar-accent text-sidebar-accent-foreground'
+                        }`}>
+                          {mail.sender.charAt(0)}
                         </div>
-                        <div className="mt-1 min-w-0">
-                          <span className={`truncate block ${!mail.isRead ? 'font-semibold' : 'font-medium'}`}>
-                            {mail.subject}
-                          </span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-baseline justify-between min-w-0">
+                            <span className={`truncate ${!mail.isRead ? 'font-semibold' : 'font-medium'}`}>
+                              {mail.sender}
+                            </span>
+                            <span className={`text-xs whitespace-nowrap ml-2 flex-shrink-0 ${
+                              selectedEmail?.id === mail.id ? 'text-sidebar-primary-foreground/70' : 'text-sidebar-foreground/70'
+                            }`}>
+                              {mail.date}
+                            </span>
+                          </div>
+                          <div className="mt-1 min-w-0">
+                            <span className={`truncate block ${
+                              selectedEmail?.id === mail.id
+                                ? (!mail.isRead ? 'font-bold' : 'font-medium')
+                                : (!mail.isRead ? 'font-semibold' : 'font-medium')
+                            }`}>
+                              {mail.subject}
+                            </span>
+                          </div>
+                          <p className={`line-clamp-2 text-xs mt-1 break-words ${
+                            selectedEmail?.id === mail.id ? 'text-sidebar-primary-foreground/60' : 'text-sidebar-foreground/60'
+                          }`}>
+                            {mail.teaser}
+                          </p>
                         </div>
-                        <p className="line-clamp-2 text-xs text-muted-foreground mt-1 break-words">
-                          {mail.teaser}
-                        </p>
                       </div>
-                    </div>
-                  </div>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
                 ))
               ) : (
-                <div className="p-4 text-center text-sm text-muted-foreground">
+                <div className="p-6 text-center text-sm text-sidebar-foreground/60">
+                  <div className="mx-auto h-12 w-12 rounded-full bg-sidebar-accent flex items-center justify-center mb-3">
+                    <Mail className="h-5 w-5 text-sidebar-accent-foreground" />
+                  </div>
                   <p>No {activeItem?.title.toLowerCase()} emails</p>
                   {activeItem?.title.toLowerCase() === 'inbox' && (
                     <p className="text-xs mt-1">Check back later for new messages</p>
